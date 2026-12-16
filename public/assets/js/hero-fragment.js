@@ -1,5 +1,5 @@
 // Decorative manuscript-fragment renderer for the landing hero.
-// Adapted from a WebGL study: a gently curved papyrus sheet that turns slightly as the visitor scrolls.
+// Adapted from a WebGL study: a gently curved papyrus sheet that turns over as the visitor scrolls.
 (function () {
   var holder = document.querySelector('[data-fragment]');
   if (!holder) return;
@@ -68,13 +68,14 @@
     }
 
     var visible = true, queued = false;
-    function progress() { var max = document.documentElement.scrollHeight - innerHeight; return max > 0 ? Math.max(0, Math.min(1, scrollY / max)) : 0; }
+    var heroEl = holder.closest('.hero') || holder;
+    function progress() { var span = Math.max(300, heroEl.offsetHeight * 0.95); return Math.max(0, Math.min(1, scrollY / span)); }
     function render() {
       queued = false; if (!visible) return;
       var p = reduce.matches ? 0 : progress(), q = p * p * (3 - 2 * p);
-      // Subtle turn only: about 50 degrees across the whole page, never past edge-on.
-      draw(0.16 + q * 0.88);
-      holder.style.transform = 'translateY(' + (q * -6).toFixed(2) + '%)';
+      // Turns the fragment over (front to back) as the hero scrolls away.
+      draw(0.12 + q * Math.PI);
+      c.style.transform = 'translateY(' + (q * 8).toFixed(2) + '%)';
     }
     function queue() { if (!queued) { queued = true; requestAnimationFrame(render); } }
     function resize() { var d = Math.min(2, devicePixelRatio || 1); c.width = Math.round(c.clientWidth * d); c.height = Math.round(c.clientHeight * d); render(); }

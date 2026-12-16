@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Read — Formed Life Translation (draft for review)</title>
+<meta name="description" content="Read the Formed Life Translation drafts and suggest changes verse by verse.">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#0E231C">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230E231C'/%3E%3Cpath d='M32 22c-6-4-13-5-22-4v28c9-1 16 0 22 4 6-4 13-5 22-4V18c-9-1-16 0-22 4zM32 22v28' fill='none' stroke='%23D9B46C' stroke-width='3' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,500;1,400&family=Inter:wght@400;500;600;700&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/assets/css/site.css">
+<link rel="stylesheet" href="/assets/css/reader.css">
+<script>try{var s=JSON.parse(localStorage.getItem("flt-reader")||"{}");document.documentElement.setAttribute("data-theme",s.theme||"light")}catch(e){document.documentElement.setAttribute("data-theme","light")}</script>
+</head>
+<body>
+<div class="r-app" id="app">
+  <header class="r-top">
+    <a class="r-brand" href="/" aria-label="formed.bible home"><svg viewBox="0 0 48 36" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M24 12c-5-3.6-11-4.6-19-4v23c8-.6 14 .4 19 4 5-3.6 11-4.6 19-4V8c-8-.6-14 .4-19 4z"/><path d="M24 12v23"/><path d="M8 11.5c5-.2 9.5.8 12.5 2.6M8 16c5-.2 9.5.8 12.5 2.6M40 11.5c-5-.2-9.5.8-12.5 2.6M40 16c-5-.2-9.5.8-12.5 2.6" opacity=".55"/><path d="M24 1.5v5M17 3l2.2 4.3M31 3l-2.2 4.3"/></svg><span>formed<b>.</b>bible</span></a>
+    <div class="r-nav">
+      <button class="r-icon" type="button" id="prev" aria-label="Previous chapter"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <button class="r-picker" type="button" id="picker-btn" aria-haspopup="dialog" aria-expanded="false"><span id="where">Loading…</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5"/></svg></button>
+      <button class="r-icon" type="button" id="next" aria-label="Next chapter"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
+    </div>
+    <div class="r-tools">
+      <a class="r-link" href="/how/">How we translate</a>
+      <button class="r-icon r-aa" type="button" id="settings-btn" aria-haspopup="dialog" aria-expanded="false" aria-label="Reading settings">Aa</button>
+    </div>
+  </header>
+
+  <div class="r-notice" id="notice" role="note"><span><b id="notice-v">Draft v0.5</b> · Open for review. <span class="hint">Tap any verse to suggest a change.</span></span><button type="button" id="notice-x" aria-label="Dismiss">×</button></div>
+
+  <main class="r-main">
+    <article class="r-text" id="text" aria-live="polite"></article>
+  </main>
+
+  <footer class="r-foot">
+    <p>Formed Life Translation draft text for review, not yet released for redistribution. Greek: SBL Greek New Testament, © 2010 Society of Biblical Literature and Logos Bible Software, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p>
+    <p><a href="/">Home</a> · <a href="/why/">Why the FLT</a> · <a href="/how/">How we translate</a> · <a href="/get-involved/">Get involved</a></p>
+  </footer>
+
+  <!-- verse action bar -->
+  <div class="r-bar" id="bar" role="toolbar" aria-label="Verse actions" hidden>
+    <div class="r-bar-ref"><b id="bar-ref"></b><span id="bar-quote"></span></div>
+    <div class="r-bar-btns">
+      <button type="button" class="primary" data-act="suggest"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 3c-7 1-12.5 6-14.5 14l-1.5 4"/><path d="M20 3c-.5 6-4 11-10.5 12.5"/><path d="M9 15l-3.5 2"/></svg><span>Suggest a change</span></button>
+      <button type="button" data-act="notes"><span>Notes</span><i id="bar-n"></i></button>
+      <button type="button" data-act="greek"><span>Greek</span></button>
+      <button type="button" data-act="stuck"><span>I got stuck here</span></button>
+      <button type="button" class="x" data-act="close" aria-label="Deselect verse">×</button>
+    </div>
+  </div>
+
+  <!-- side sheet -->
+  <div class="r-scrim" id="scrim" hidden></div>
+  <aside class="r-sheet" id="sheet" role="dialog" aria-modal="false" aria-labelledby="sheet-title" hidden>
+    <div class="r-sheet-head"><div><span class="lbl" id="sheet-kind"></span><h2 id="sheet-title"></h2></div><button type="button" class="r-icon" id="sheet-x" aria-label="Close">×</button></div>
+    <div class="r-sheet-body" id="sheet-body"></div>
+  </aside>
+
+  <!-- book picker -->
+  <div class="r-pop r-picker-pop" id="picker" role="dialog" aria-label="Choose a book and chapter" hidden></div>
+  <!-- settings -->
+  <div class="r-pop r-settings" id="settings" role="dialog" aria-label="Reading settings" hidden>
+    <div class="row"><span>Theme</span><div class="seg"><button type="button" data-theme="light">Light</button><button type="button" data-theme="dark">Dark</button></div></div>
+    <div class="row"><span>Text size</span><div class="seg"><button type="button" data-size="-1" aria-label="Smaller text">A−</button><button type="button" data-size="1" aria-label="Larger text">A+</button></div></div>
+    <label class="row"><span>Show the Greek under every verse</span><input type="checkbox" id="opt-greek"></label>
+    <label class="row"><span>Show translator’s note markers</span><input type="checkbox" id="opt-tn"></label>
+    <p class="small">Reader notes (‡) are always marked. Translator’s notes (†) give the literal Greek and other readings. Every verse’s notes are also one tap away under “Notes.”</p>
+  </div>
+  <div class="r-toast" id="toast" role="status" aria-live="polite" hidden></div>
+</div>
+
+<script src="/assets/js/books.js"></script><script src="/assets/js/reader.js"></script>
+</body>
+</html>

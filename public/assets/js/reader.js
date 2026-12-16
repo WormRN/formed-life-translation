@@ -1,175 +1,299 @@
-// Formed Life Translation — two-column reading & review engine.
+// Formed Life Translation reader: read first; a review is never more than two taps away.
 (function () {
-  var B = window.FLT_BOOK;
-  var root = document.getElementById('reader');
-  var textEl = document.getElementById('text');
-  var drawer = document.getElementById('drawer');
-  var active = null, openCard = null;
-  var MODE_KEY = 'flt-mode';
+  'use strict';
+  var CAT = window.FLT_CATALOG.books.filter(function (b) { return b.id; });
+  var $ = function (id) { return document.getElementById(id); };
+  var app = $('app'), textEl = $('text'), bar = $('bar'), sheet = $('sheet'), scrim = $('scrim');
+  var S = load('flt-reader', { theme: 'light', greek: false, tn: false, size: 0, notice: true, last: 'philippians/1' });
+  var P = load('flt-profile', {});
+  var cur = { book: null, ch: 1, data: null }, active = null, quote = '', openNote = null, sheetMode = null;
 
+  function load(k, d) { try { var v = JSON.parse(localStorage.getItem(k)); return v ? Object.assign({}, d, v) : d; } catch (e) { return d; } }
+  function save(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
   function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
-  function ref(v) { return B.title + ' ' + v; }
-  function osisRef(v) { return B.osis + ' ' + B.chapter + ':' + v; }
-  function notesFor(v) { return B.notes.filter(function (n) { return n.v === v; }); }
-  var TYPE = { rn: 'Reader Note', tn: 'Transparency Note' };
-  function getMode() { try { return localStorage.getItem(MODE_KEY) || 'clean'; } catch (e) { return 'clean'; } }
-  function saveMode(m) { try { localStorage.setItem(MODE_KEY, m); } catch (e) {} }
+  function rich(s) { return esc(s).replace(/\*([^*]+)\*/g, '<em>$1</em>'); }
+  function ref(v) { return cur.data.title + ' ' + cur.ch + ':' + v; }
+  function osis(v) { return cur.data.osis + ' ' + cur.ch + ':' + v; }
+  function covers(n, c, v) { var a = n.c * 1000 + n.v, b = n.c2 * 1000 + n.v2, x = c * 1000 + v; return x >= a && x <= b; }
+  function notesFor(v) { return cur.data.notes.filter(function (n) { return n.c === cur.ch && n.v === v; }); }
+  function notesCovering(v) { return cur.data.notes.filter(function (n) { return covers(n, cur.ch, v); }); }
+  function logsFor(v) { return cur.data.log.filter(function (n) { return covers(n, cur.ch, v); }); }
+  var TYPE = { rn: 'Reader note', tn: 'Translator’s note' };
 
-  document.getElementById('tv').textContent = B.textVersion;
-
-  // ---- Build text -------------------------------------------------------
-  B.paragraphs.forEach(function (vs) {
-    var p = document.createElement('div');
-    p.className = 'para';
-    var bar = document.createElement('span'); bar.className = 'active-bar'; bar.setAttribute('aria-hidden', 'true');
-    p.appendChild(bar);
-    vs.forEach(function (v, i) {
-      var data = B.verses[v];
-      var html = esc(data.en);
-      notesFor(v).forEach(function (n, k) {
-        var a = esc(n.anchor), at = html.indexOf(a);
-        var mk = '<button type="button" class="mk ' + n.type + '" data-note="' + B.notes.indexOf(n) + '" aria-expanded="false" aria-label="' + TYPE[n.type] + ' on ' + esc(n.anchor) + '">' + n.type + '</button>';
-        html = at >= 0 ? html.slice(0, at + a.length) + mk + html.slice(at + a.length) : html + mk;
-      });
-      var span = document.createElement('span');
-      span.className = 'verse'; span.id = 'v' + v; span.dataset.v = v; span.tabIndex = 0;
-      span.setAttribute('role', 'button'); span.setAttribute('aria-label', ref(v) + ': select verse');
-      span.innerHTML = '<span class="vnum">' + v + '</span><span class="en">' + html + '</span><span class="greek" lang="grc">' + esc(data.gr) + '</span>';
-      p.appendChild(span);
-      if (i < vs.length - 1) p.appendChild(document.createTextNode(' '));
-    });
-    textEl.appendChild(p);
-  });
-
-  // ---- Active verse -----------------------------------------------------
-  function placeBar() {
-    document.querySelectorAll('.active-bar').forEach(function (b) { b.style.display = 'none'; });
-    if (!active) return;
-    var el = document.getElementById('v' + active), para = el.parentNode, bar = para.querySelector('.active-bar');
-    var pr = para.getBoundingClientRect(), rs = el.getClientRects();
-    if (!rs.length) return;
-    var top = rs[0].top - pr.top, bottom = rs[rs.length - 1].bottom - pr.top;
-    bar.style.top = (top - 2) + 'px'; bar.style.height = (bottom - top + 4) + 'px'; bar.style.display = 'block';
-  }
-  function setActive(v, opts) {
-    opts = opts || {};
-    if (active) { var old = document.getElementById('v' + active); if (old) { old.classList.remove('active'); old.setAttribute('aria-pressed', 'false'); } }
-    active = v;
-    var el = document.getElementById('v' + v);
-    el.classList.add('active'); el.setAttribute('aria-pressed', 'true');
-    root.classList.add('has-active');
-    document.getElementById('review-pill').textContent = 'Review ' + ref(v) + ' →';
-    try { history.replaceState(null, '', '#v' + v); } catch (e) {}
-    fillDrawer();
-    placeBar();
-    if (opts.scroll) el.scrollIntoView({ block: 'center', behavior: 'smooth' });
-  }
-
-  // ---- Note popovers ----------------------------------------------------
-  function closeCard() {
-    if (!openCard) return;
-    openCard.card.remove(); openCard.btn.setAttribute('aria-expanded', 'false'); openCard = null; placeBar();
-  }
-  function toggleCard(btn) {
-    var idx = +btn.dataset.note, n = B.notes[idx];
-    if (openCard && openCard.idx === idx) { closeCard(); btn.focus(); return; }
-    closeCard();
-    var verse = btn.closest('.verse');
-    var card = document.createElement('div');
-    card.className = 'note-card'; card.setAttribute('role', 'note');
-    card.innerHTML = '<div class="nc-head">' + esc(ref(n.v)) + ' <span>·</span> ' + TYPE[n.type] + ' <span>[' + n.type + ']</span></div>' +
-      '<div class="nc-body"><q>' + esc(n.anchor) + '</q><span class="arrow" aria-hidden="true">→</span>' + esc(n.text) + '</div>' +
-      '<button type="button" class="nc-x" aria-label="Close note">×</button>';
-    verse.after(card);
-    card.querySelector('.nc-x').addEventListener('click', function (e) { e.stopPropagation(); closeCard(); btn.focus(); });
-    card.addEventListener('click', function (e) { e.stopPropagation(); });
-    btn.setAttribute('aria-expanded', 'true');
-    openCard = { idx: idx, card: card, btn: btn };
-    setActive(n.v);
-  }
-
-  textEl.addEventListener('click', function (e) {
-    var mk = e.target.closest('.mk');
-    if (mk) { e.stopPropagation(); toggleCard(mk); return; }
-    var v = e.target.closest('.verse');
-    if (v) setActive(+v.dataset.v);
-  });
-  textEl.addEventListener('keydown', function (e) {
-    if ((e.key === 'Enter' || e.key === ' ') && e.target.classList.contains('verse')) { e.preventDefault(); setActive(+e.target.dataset.v); }
-  });
-  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { if (openCard) closeCard(); else if (root.classList.contains('drawer-open') && window.innerWidth <= 980) closeDrawer(); } });
-
-  // ---- Mode -------------------------------------------------------------
-  function setMode(m, persist) {
-    root.classList.toggle('scholar', m === 'scholar');
-    document.querySelectorAll('[data-mode]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.mode === m)); });
-    if (m === 'scholar') { if (!active) setActive(1); openDrawer(); }
-    else { closeDrawer(); if (openCard && B.notes[openCard.idx].type === 'tn') closeCard(); }
-    if (persist) saveMode(m);
-    fillDrawer();
+  // ---------- settings ----------
+  function applySettings() {
+    document.documentElement.setAttribute('data-theme', S.theme);
+    app.classList.toggle('show-greek', !!S.greek);
+    app.classList.toggle('show-tn', !!S.tn);
+    app.style.setProperty('--fs', (21 + S.size * 2) + 'px');
+    document.querySelectorAll('[data-theme]').forEach(function (b) { if (b.tagName === 'BUTTON') b.setAttribute('aria-pressed', String(b.dataset.theme === S.theme)); });
+    $('opt-greek').checked = !!S.greek; $('opt-tn').checked = !!S.tn;
+    $('notice').hidden = !S.notice;
     requestAnimationFrame(placeBar);
   }
-  document.querySelectorAll('[data-mode]').forEach(function (b) { b.addEventListener('click', function () { setMode(b.dataset.mode, true); }); });
+  document.querySelectorAll('#settings [data-theme]').forEach(function (b) { b.addEventListener('click', function () { S.theme = b.dataset.theme; save('flt-reader', S); applySettings(); }); });
+  document.querySelectorAll('#settings [data-size]').forEach(function (b) { b.addEventListener('click', function () { S.size = Math.max(-2, Math.min(4, S.size + (+b.dataset.size))); save('flt-reader', S); applySettings(); }); });
+  $('opt-greek').addEventListener('change', function () { S.greek = this.checked; S.greekSet = true; save('flt-reader', S); applySettings(); });
+  $('opt-tn').addEventListener('change', function () { S.tn = this.checked; S.tnSet = true; save('flt-reader', S); applySettings(); });
+  $('notice-x').addEventListener('click', function () { S.notice = false; save('flt-reader', S); applySettings(); });
 
-  // ---- Drawer -----------------------------------------------------------
-  function openDrawer() { root.classList.add('drawer-open'); fillDrawer(); requestAnimationFrame(placeBar); }
-  function closeDrawer() { root.classList.remove('drawer-open'); requestAnimationFrame(placeBar); }
-  document.getElementById('d-close').addEventListener('click', closeDrawer);
-  document.getElementById('review-pill').addEventListener('click', function () { openDrawer(); document.getElementById('f-suggestion').focus({ preventScroll: window.innerWidth > 980 }); });
+  // ---------- popovers ----------
+  function togglePop(id, btn) {
+    var el = $(id), open = el.hidden;
+    closePops();
+    if (open) { el.hidden = false; btn.setAttribute('aria-expanded', 'true'); if (id === 'picker') renderPicker(); }
+  }
+  function closePops() { ['picker', 'settings'].forEach(function (id) { $(id).hidden = true; }); $('picker-btn').setAttribute('aria-expanded', 'false'); $('settings-btn').setAttribute('aria-expanded', 'false'); }
+  $('picker-btn').addEventListener('click', function (e) { e.stopPropagation(); togglePop('picker', this); });
+  $('settings-btn').addEventListener('click', function (e) { e.stopPropagation(); togglePop('settings', this); });
+  ['picker', 'settings'].forEach(function (id) { $(id).addEventListener('click', function (e) { e.stopPropagation(); }); });
+  document.addEventListener('click', closePops);
 
-  function fillDrawer() {
-    if (!active) return;
-    var v = active, scholar = root.classList.contains('scholar');
-    document.getElementById('d-ref').textContent = ref(v);
-    document.getElementById('d-greek').textContent = B.verses[v].gr;
-    var ns = notesFor(v), shown = ns.filter(function (n) { return scholar || n.type === 'rn'; });
-    var hiddenTn = ns.length - shown.length;
-    var nh = shown.map(function (n) { return '<p class="dnote"><span class="tag">' + n.type + '</span><q>' + esc(n.anchor) + '</q> → ' + esc(n.text) + '</p>'; }).join('');
-    if (!nh) nh = '<p class="muted">' + (hiddenTn ? 'This verse has a Transparency Note. Switch to Scholar Mode to see it.' : 'No notes on this verse.') + '</p>';
-    else if (hiddenTn) nh += '<p class="muted">Switch to Scholar Mode to see the Transparency Note.</p>';
-    document.getElementById('d-notes').innerHTML = nh;
-    var dlSec = document.getElementById('d-dl-sec');
-    dlSec.style.display = scholar ? '' : 'none';
-    var d = B.decisionLog[v];
-    document.getElementById('d-dl').innerHTML = (d ? '<p class="dnote"><span class="tag">dl</span>' + esc(d) + '</p>' : '') + '<p class="muted">' + esc(B.lockRecord) + '</p>';
-    document.getElementById('f-stamp').textContent = 'Stamped on submit: ' + osisRef(v) + ' · ' + B.textVersion;
-    document.getElementById('f-submit').textContent = 'Submit Review (v0.5 Draft) · ' + ref(v);
+  function renderPicker() {
+    var html = CAT.map(function (b) {
+      var chs = b.open.map(function (c) {
+        var part = b.partial && b.partial[c];
+        return '<a href="#' + b.id + '/' + c + '" class="' + (b.id === cur.book && c === cur.ch ? 'cur ' : '') + (part ? 'part' : '') + '"' + (part ? ' title="Verses 1–' + part + ' so far"' : '') + '>' + c + '</a>';
+      }).join('');
+      return '<div class="bk"><h3>' + b.title + '<span>' + b.version + (b.note ? ' · ' + b.note : '') + '</span></h3><div class="chs">' + chs + '</div></div>';
+    }).join('');
+    $('picker').innerHTML = html + '<p class="more">More books will open as they reach v0.5. <a href="/#reading-room">See the translation order</a>.</p>';
+    $('picker').querySelectorAll('a[href^="#"]').forEach(function (a) { a.addEventListener('click', closePops); });
   }
 
-  // ---- Review form ------------------------------------------------------
-  var form = document.getElementById('review-form'), status = document.getElementById('f-status'), submit = document.getElementById('f-submit');
-  function say(msg, kind) { status.textContent = msg; status.className = 'form-status' + (kind ? ' ' + kind : ''); }
-  form.addEventListener('submit', function (e) {
-    e.preventDefault();
-    if (!active) { say('Select a verse first.', 'err'); return; }
-    var fd = new FormData(form);
-    var payload = {
-      book: B.id, chapter: B.chapter, verse: active, verse_ref: osisRef(active), text_version: B.textVersion,
-      edition_level: B.editionLevel, reading_mode: root.classList.contains('scholar') ? 'scholar' : 'clean',
-      role: fd.get('role'), category: fd.get('category'), suggestion: (fd.get('suggestion') || '').trim(),
-      email: (fd.get('email') || '').trim(), website: fd.get('website') || ''
-    };
-    if (!payload.role) { say('Choose your role.', 'err'); return; }
-    if (!payload.category) { say('Choose a category.', 'err'); return; }
-    if (payload.suggestion.length < 5) { say('Write a short suggestion first.', 'err'); document.getElementById('f-suggestion').focus(); return; }
-    if (payload.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(payload.email)) { say('That email address doesn’t look right. You can also leave it blank.', 'err'); return; }
-    submit.disabled = true; say('Saving…');
-    fetch('/api/review', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) })
-      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return { ok: r.ok, j: j }; }); })
-      .then(function (res) {
-        if (!res.ok || !res.j.ok) throw new Error(res.j.error || 'The review could not be saved. Please try again.');
-        form.querySelector('textarea').value = '';
-        say('Thank you. Review #' + res.j.id + ' saved for ' + ref(active) + ' (' + res.j.text_version + ').', 'ok');
-      })
-      .catch(function (err) { say(err.message, 'err'); })
-      .then(function () { submit.disabled = false; });
+  // ---------- loading ----------
+  var cache = {};
+  function getBook(id) {
+    if (window.FLT && window.FLT[id]) return Promise.resolve(window.FLT[id]);
+    if (cache[id]) return cache[id];
+    cache[id] = new Promise(function (res, rej) {
+      var s = document.createElement('script'); s.src = '/assets/data/' + id + '.js';
+      s.onload = function () { window.FLT && window.FLT[id] ? res(window.FLT[id]) : rej(new Error('missing')); };
+      s.onerror = rej; document.head.appendChild(s);
+    });
+    return cache[id];
+  }
+  function route() {
+    var m = /^#([a-z0-9-]+)(?:\/(\d+))?(?:\/(\d+))?/.exec(location.hash) || /^([a-z0-9-]+)\/(\d+)/.exec(S.last) || [];
+    var id = m[1], ch = +(m[2] || 1), v = m[3] ? +m[3] : null;
+    var b = CAT.filter(function (x) { return x.id === id; })[0] || CAT[0];
+    if (b.open.indexOf(ch) < 0) ch = b.open[0];
+    getBook(b.id).then(function (data) {
+      var same = cur.book === b.id && cur.ch === ch;
+      cur = { book: b.id, ch: ch, data: data, meta: b };
+      S.last = b.id + '/' + ch; save('flt-reader', S);
+      if (!same) render();
+      if (v && data.chapters[ch].verses[v]) { select(v, { scroll: true, keepBar: true }); }
+    }).catch(function () { textEl.innerHTML = '<p>Sorry, this chapter could not be loaded. Please refresh the page.</p>'; });
+  }
+  addEventListener('hashchange', route);
+
+  // ---------- render ----------
+  function render() {
+    closeNote(); deselect(); closeSheet();
+    var d = cur.data, C = d.chapters[cur.ch], b = cur.meta;
+    document.title = d.title + ' ' + cur.ch + ' — Formed Life Translation (draft)';
+    $('where').textContent = d.title + ' ' + cur.ch;
+    $('notice-v').textContent = 'Draft ' + b.version;
+    var html = '<h1 class="r-book">' + esc(d.title) + '</h1><p class="r-ch"><span>Chapter ' + cur.ch + '</span><span class="ver">' + b.version + ' draft</span></p>';
+    C.paras.forEach(function (vs) {
+      html += '<div class="para"><span class="bar-l" aria-hidden="true"></span>';
+      vs.forEach(function (v, i) {
+        var en = esc(C.verses[v].en).replace(/\*([^*<>]+)\*/g, '<em>$1</em>');
+        notesFor(v).forEach(function (n) {
+          var idx = d.notes.indexOf(n);
+          var mk = '<button type="button" class="mk ' + n.type + '" data-note="' + idx + '" aria-expanded="false" aria-label="' + TYPE[n.type] + '">' + (n.type === 'rn' ? '‡' : '†') + '</button>';
+          var a = n.anchor ? esc(n.anchor) : null, at = a ? en.indexOf(a) : -1;
+          en = at >= 0 ? en.slice(0, at + a.length) + mk + en.slice(at + a.length) : en + mk;
+        });
+        html += '<span class="verse" id="v' + v + '" data-v="' + v + '" tabindex="0" role="button" aria-label="' + esc(d.title + ' ' + cur.ch + ':' + v) + '"><span class="vn">' + v + '</span>' + en + '<span class="gr" lang="grc">' + esc(C.verses[v].gr) + '</span></span>' + (i < vs.length - 1 ? ' ' : '');
+      });
+      html += '</div>';
+    });
+    if (b.partial && b.partial[cur.ch]) html += '<p class="partial">The rest of chapter ' + cur.ch + ' is still being translated. It will appear here once it reaches v0.5.</p>';
+    var i = b.open.indexOf(cur.ch), prev = navTarget(-1), next = navTarget(1);
+    html += '<nav class="ch-nav">' + (prev ? '<a href="#' + prev.id + '/' + prev.ch + '"><small>Previous</small>' + prev.label + '</a>' : '<span></span>') + (next ? '<a href="#' + next.id + '/' + next.ch + '" style="text-align:right"><small>Next</small>' + next.label + '</a>' : '<span></span>') + '</nav>';
+    textEl.innerHTML = html;
+    $('prev').disabled = !prev; $('next').disabled = !next;
+    $('prev').onclick = function () { if (prev) location.hash = prev.id + '/' + prev.ch; };
+    $('next').onclick = function () { if (next) location.hash = next.id + '/' + next.ch; };
+    scrollTo(0, 0);
+  }
+  function navTarget(dir) {
+    var bi = CAT.indexOf(cur.meta), ci = cur.meta.open.indexOf(cur.ch) + dir, b = cur.meta;
+    if (ci < 0) { b = CAT[bi - 1]; if (!b) return null; ci = b.open.length - 1; }
+    else if (ci >= b.open.length) { b = CAT[bi + 1]; if (!b) return null; ci = 0; }
+    var ch = b.open[ci]; return { id: b.id, ch: ch, label: b.title + ' ' + ch };
+  }
+
+  // ---------- selection ----------
+  function placeBar() {
+    textEl.querySelectorAll('.bar-l').forEach(function (b) { b.style.display = 'none'; });
+    if (!active) return;
+    var el = $('v' + active); if (!el) return;
+    var para = el.parentNode, l = para.querySelector('.bar-l'), pr = para.getBoundingClientRect(), rs = el.getClientRects();
+    if (!rs.length) return;
+    var top = rs[0].top - pr.top, bottom = rs[rs.length - 1].bottom - pr.top;
+    l.style.top = (top - 2) + 'px'; l.style.height = (bottom - top + 4) + 'px'; l.style.display = 'block';
+  }
+  function select(v, o) {
+    o = o || {};
+    if (active && active !== v) { var old = $('v' + active); old && old.classList.remove('active'); quote = ''; }
+    active = v; var el = $('v' + v); el.classList.add('active');
+    $('bar-ref').textContent = ref(v);
+    $('bar-quote').textContent = quote ? '“' + quote + '”' : '';
+    var n = notesCovering(v).length + logsFor(v).length; $('bar-n').textContent = n ? String(n) : '';
+    bar.hidden = false;
+    try { history.replaceState(null, '', '#' + cur.book + '/' + cur.ch + '/' + v); } catch (e) {}
+    placeBar();
+    if (o.scroll) el.scrollIntoView({ block: 'center' });
+    if (sheetMode && !o.keepSheet) openSheet(sheetMode);
+  }
+  function deselect() {
+    if (active) { var el = $('v' + active); el && el.classList.remove('active'); }
+    active = null; quote = ''; bar.hidden = true; placeBar();
+  }
+  textEl.addEventListener('click', function (e) {
+    var mk = e.target.closest('.mk'); if (mk) { e.stopPropagation(); toggleNote(mk); return; }
+    if (e.target.closest('.note')) return;
+    var v = e.target.closest('.verse'); if (!v) return;
+    var sel = window.getSelection && String(window.getSelection()).trim();
+    if (sel && v.contains(window.getSelection().anchorNode)) { quote = sel.replace(/\s+/g, ' ').slice(0, 300); select(+v.dataset.v); return; }
+    if (+v.dataset.v === active && !quote) { deselect(); return; }
+    quote = ''; select(+v.dataset.v);
+  });
+  textEl.addEventListener('keydown', function (e) { if ((e.key === 'Enter' || e.key === ' ') && e.target.classList.contains('verse')) { e.preventDefault(); select(+e.target.dataset.v); } });
+  document.addEventListener('selectionchange', function () {
+    var s = window.getSelection(); if (!s || s.isCollapsed) return;
+    var node = s.anchorNode && (s.anchorNode.nodeType === 1 ? s.anchorNode : s.anchorNode.parentNode);
+    var v = node && node.closest && node.closest('.verse');
+    if (v && textEl.contains(v)) { clearTimeout(selT); selT = setTimeout(function () { var t = String(s).trim(); if (t) { quote = t.replace(/\s+/g, ' ').slice(0, 300); select(+v.dataset.v, { keepSheet: true }); } }, 350); }
+  });
+  var selT;
+
+  // ---------- inline notes ----------
+  function closeNote() { if (openNote) { openNote.card.remove(); openNote.btn.setAttribute('aria-expanded', 'false'); openNote = null; placeBar(); } }
+  function toggleNote(btn) {
+    var idx = +btn.dataset.note, n = cur.data.notes[idx];
+    if (openNote && openNote.idx === idx) { closeNote(); return; }
+    closeNote();
+    var card = document.createElement('div'); card.className = 'note'; card.setAttribute('role', 'note');
+    card.innerHTML = '<div class="h">' + esc(cur.data.title + ' ' + n.ref) + ' · ' + TYPE[n.type] + '</div><div class="b">' + (n.anchor ? '<q>' + esc(n.anchor) + '</q><span class="arrow">→</span>' : '') + rich(n.text) + '</div><button type="button" class="x" aria-label="Close note">×</button>';
+    btn.closest('.verse').after(card);
+    card.querySelector('.x').addEventListener('click', function () { closeNote(); btn.focus(); });
+    btn.setAttribute('aria-expanded', 'true'); openNote = { idx: idx, card: card, btn: btn };
+    select(n.v, { keepSheet: true });
+  }
+
+  // ---------- action bar ----------
+  bar.addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b || !active) return;
+    var act = b.dataset.act;
+    if (act === 'close') { deselect(); closeSheet(); return; }
+    if (act === 'stuck') { stuck(); return; }
+    openSheet(act);
   });
 
-  // ---- Init -------------------------------------------------------------
-  var start = /^#v(\d+)$/.exec(location.hash);
-  var mode = getMode();
-  if (start && B.verses[+start[1]]) setActive(+start[1], { scroll: true });
-  setMode(mode === 'scholar' ? 'scholar' : 'clean', false);
+  // ---------- sheet ----------
+  function openSheet(mode) {
+    sheetMode = mode;
+    var v = active, d = cur.data, C = d.chapters[cur.ch];
+    $('sheet-title').textContent = ref(v);
+    var body = '';
+    if (mode === 'suggest') {
+      $('sheet-kind').textContent = 'Suggest a change';
+      body = '<div class="quote"><small>' + (quote ? 'The words you highlighted' : 'This verse') + '</small>' + (quote ? '“' + esc(quote) + '”' : rich(C.verses[v].en)) + '</div>' +
+        '<form id="sf" novalidate><label class="fl" for="s-text">What would you change, and why?</label>' +
+        '<textarea id="s-text" maxlength="5000" placeholder="For example: “I had to read this twice. Does ‘bound together by love’ mean…?”"></textarea>' +
+        '<div class="q" style="margin-top:14px"><p class="t">This is mostly about… <span style="color:var(--fg-3)">(optional)</span></p><div class="chips">' + chips('cat', [['Meaning', 'Meaning'], ['How it sounds', 'How it sounds'], ['A word choice', 'A word choice']], '') + '</div></div>' +
+        '<button class="send" type="submit" id="s-send">Send suggestion</button>' +
+        '<p class="msg" id="s-msg" role="status" aria-live="polite"></p>' +
+        '<div class="opt"><h3>About you <span style="font-weight:400;color:var(--fg-3)">(optional, remembered on this device)</span></h3><p class="s">These help us weigh each suggestion. Every answer is welcome.</p>' +
+        '<div class="q"><p class="t">Do you read Greek?</p><div class="chips">' + chips('greek', [['none', 'Not at all'], ['little', 'A little'], ['comfortable', 'Comfortably']], P.greek) + '</div></div>' +
+        '<div class="q"><p class="t">Do you teach or preach from the Bible?</p><div class="chips">' + chips('teaches', [['yes', 'Yes'], ['no', 'No']], P.teaches) + '</div></div>' +
+        '<div class="q"><p class="t">How well do you know the Bible?</p><div class="chips">' + chips('familiarity', [['new', 'New to it'], ['somewhat', 'Somewhat'], ['well', 'Very well']], P.familiarity) + '</div></div>' +
+        '<label class="fl" for="s-email" style="margin-top:6px">Email, if you’d like a reply</label><input type="email" id="s-email" maxlength="254" autocomplete="email" value="' + esc(P.email || '') + '"></div>' +
+        '<div class="hp" aria-hidden="true"><input type="text" id="s-hp" tabindex="-1" autocomplete="off"></div>' +
+        '<p class="stamp">Saved with ' + esc(osis(v)) + ' · ' + esc(d.textVersion) + '. Suggestions are private and never published.</p></form>';
+    } else if (mode === 'notes') {
+      $('sheet-kind').textContent = 'Notes';
+      var ns = notesCovering(v), ls = logsFor(v);
+      body += '<div class="sec"><h3>Notes on this verse</h3>' + (ns.length ? ns.map(function (n) {
+        return '<p class="sheet-note"><span class="tag">' + (n.type === 'rn' ? 'Reader' : 'Translator') + '</span>' + (n.ref !== cur.ch + ':' + v ? '<b style="font-weight:600">' + esc(n.ref) + '</b> ' : '') + (n.anchor ? '<q>' + esc(n.anchor) + '</q><span class="arrow">→</span>' : '') + rich(n.text) + '</p>';
+      }).join('') : '<p class="muted-s">No notes on this verse.</p>') + '</div>';
+      body += '<div class="sec"><h3>From the editorial log</h3>' + (ls.length ? ls.map(function (l) {
+        return '<div class="logx"><b>' + esc(d.title + ' ' + l.ref) + ' · ' + esc(l.label) + '</b>' + rich(l.text) + '</div>';
+      }).join('') + '<p class="muted-s">“Sol” is ChatGPT. The “fidelity brake” is Claude’s check against the Greek.</p>' : '<p class="muted-s">' + (cur.book === 'philippians' ? 'Philippians was made with our earlier process, before the editorial log was kept in this form.' : 'No log entry for this verse.') + '</p>') + '</div>';
+    } else if (mode === 'greek') {
+      $('sheet-kind').textContent = 'SBL Greek New Testament';
+      body = '<p class="greek-big" lang="grc">' + esc(C.verses[v].gr) + '</p><p class="attrib">SBLGNT, © 2010 Society of Biblical Literature and Logos Bible Software, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Markers for manuscript differences are omitted; the translator’s notes describe the important ones.</p>' +
+        '<label class="toggle-row"><span>Show the Greek under every verse</span><input type="checkbox" id="g-under"' + (S.greek ? ' checked' : '') + '></label>';
+    }
+    $('sheet-body').innerHTML = body;
+    sheet.hidden = false; scrim.hidden = window.innerWidth > 760; app.classList.add('sheet-open'); requestAnimationFrame(placeBar);
+    if (mode === 'suggest') wireSuggest();
+    if (mode === 'greek') $('g-under').addEventListener('change', function () { S.greek = this.checked; S.greekSet = true; save('flt-reader', S); applySettings(); });
+    if (mode === 'suggest' && window.innerWidth > 760) $('s-text').focus();
+  }
+  function chips(name, opts, val) {
+    return opts.map(function (o) { return '<label><input type="radio" name="' + name + '" value="' + o[0] + '"' + (val === o[0] ? ' checked' : '') + '><span>' + o[1] + '</span></label>'; }).join('');
+  }
+  function closeSheet() { sheet.hidden = true; scrim.hidden = true; sheetMode = null; app.classList.remove('sheet-open'); requestAnimationFrame(placeBar); }
+  $('sheet-x').addEventListener('click', closeSheet);
+  scrim.addEventListener('click', closeSheet);
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { if (!sheet.hidden) closeSheet(); else if (openNote) closeNote(); else if (active) deselect(); closePops(); } });
+
+  function profileFromForm(f) {
+    ['greek', 'teaches', 'familiarity'].forEach(function (k) { var x = f.querySelector('input[name="' + k + '"]:checked'); if (x) P[k] = x.value; });
+    var em = $('s-email').value.trim(); P.email = em; save('flt-profile', P);
+    if (P.greek === 'comfortable' && !S.greekSet) { S.greek = true; save('flt-reader', S); }
+    if ((P.greek === 'comfortable' || P.teaches === 'yes') && !S.tnSet) { S.tn = true; save('flt-reader', S); }
+  }
+  function wireSuggest() {
+    var f = $('sf'), msg = $('s-msg');
+    f.querySelectorAll('.opt input[type=radio]').forEach(function (r) { r.addEventListener('change', function () { profileFromForm(f); }); });
+    f.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var text = $('s-text').value.trim(), email = $('s-email').value.trim(), cat = f.querySelector('input[name="cat"]:checked');
+      if (text.length < 3) { msg.textContent = 'Write a few words first.'; msg.className = 'msg err'; $('s-text').focus(); return; }
+      if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { msg.textContent = 'That email address doesn’t look right. You can also leave it blank.'; msg.className = 'msg err'; return; }
+      profileFromForm(f);
+      var v = active;
+      $('s-send').disabled = true; msg.textContent = 'Sending…'; msg.className = 'msg';
+      post({ kind: 'suggestion', suggestion: text, quote: quote, category: cat ? cat.value : '', email: email, website: $('s-hp').value }, v).then(function (j) {
+        applySettings();
+        $('sheet-body').innerHTML = '<div class="thanks"><p class="lbl" style="font:600 10.5px/1.4 var(--sans);letter-spacing:.18em;text-transform:uppercase;color:var(--accent)">Saved</p><h3>Thank you.</h3><p>Your suggestion for ' + esc(ref(v)) + ' was saved with the exact wording you read. The editor reads every one. When a verse changes because of reviews, it will be listed on the “What changed” page.</p><button type="button" id="t-more">Suggest another change here</button><button type="button" id="t-done">Keep reading</button></div>';
+        $('t-more').onclick = function () { openSheet('suggest'); };
+        $('t-done').onclick = function () { closeSheet(); deselect(); };
+      }).catch(function (err) { msg.textContent = err.message; msg.className = 'msg err'; $('s-send').disabled = false; });
+    });
+  }
+  function post(extra, v) {
+    var body = Object.assign({
+      book: cur.book, chapter: cur.ch, verse: v, verse_ref: osis(v), text_version: cur.data.textVersion,
+      reading_greek: !!S.greek, greek: P.greek || '', teaches: P.teaches || '', familiarity: P.familiarity || ''
+    }, extra);
+    return fetch('/api/review', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok || !j.ok) throw new Error(j.error || 'That didn’t go through. Please try again.'); return j; }); });
+  }
+  var stuckDone = {};
+  function stuck() {
+    var v = active, key = cur.book + cur.ch + ':' + v;
+    if (stuckDone[key]) { toast('Already noted for ' + ref(v) + '.'); return; }
+    post({ kind: 'stuck', quote: quote }, v).then(function () {
+      stuckDone[key] = true;
+      toast('Thanks. We noted that ' + ref(v) + ' was hard to follow.', 'Say why', function () { openSheet('suggest'); });
+    }).catch(function (e) { toast(e.message); });
+  }
+  var toastT;
+  function toast(msg, label, fn) {
+    var t = $('toast'); t.innerHTML = esc(msg) + (label ? '<button type="button">' + esc(label) + '</button>' : '');
+    if (label) t.querySelector('button').onclick = function () { t.hidden = true; fn(); };
+    t.hidden = false; clearTimeout(toastT); toastT = setTimeout(function () { t.hidden = true; }, 5000);
+  }
+
   addEventListener('resize', placeBar);
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(placeBar);
+  applySettings();
+  route();
 })();
