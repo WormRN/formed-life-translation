@@ -2,8 +2,8 @@
   var C = window.FLT_CATALOG, open = C.books.filter(function (b) { return b.id; });
   var grid = document.getElementById('books');
   if (grid) grid.innerHTML = open.map(function (b) {
-    var sub = b.partial ? b.note : (b.ch === 1 ? '1 chapter' : b.ch + ' chapters');
-    return '<a class="book" href="/read/#' + b.id + '/1"><span class="t">' + b.title + '</span><span class="s">' + b.label + ' · ' + sub + '</span><span class="v">' + b.version + ' draft</span></a>';
+    var sub = b.partial ? 'ch. 1–' + b.open[b.open.length - 1] + ', in progress' : (b.ch === 1 ? '1 chapter' : b.ch + ' chapters');
+    return '<a class="book" href="/read/#' + b.id + '/1"><span class="t">' + b.title + '</span><span class="s">' + sub + '</span></a>';
   }).join('');
   var full = 0, part = 0;
   open.forEach(function (b) { b.open.forEach(function (c) { if (b.partial && b.partial[c]) part++; else full++; }); });

@@ -67,14 +67,25 @@
       };
     }
 
-    var visible = true, queued = false;
+    var visible = true, queued = false, flip = 0, flipFrom = 0, flipTo = 0, flipStart = 0;
+    var turnBtn = holder.querySelector('.turn-btn');
+    if (turnBtn) turnBtn.addEventListener('click', function () {
+      flipFrom = flip; flipTo = flipTo ? 0 : Math.PI; flipStart = performance.now();
+      turnBtn.classList.toggle('flipped', !!flipTo);
+      turnBtn.querySelector('span').textContent = flipTo ? 'Turn it back' : 'Turn it over';
+      (function step(now) {
+        var k = reduce.matches ? 1 : Math.min(1, (now - flipStart) / 1400), e = k < .5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
+        flip = flipFrom + (flipTo - flipFrom) * e; render();
+        if (k < 1) requestAnimationFrame(step);
+      })(performance.now());
+    });
     var heroEl = holder.closest('.hero') || holder;
     function progress() { var span = Math.max(300, heroEl.offsetHeight * 0.95); return Math.max(0, Math.min(1, scrollY / span)); }
     function render() {
       queued = false; if (!visible) return;
       var p = reduce.matches ? 0 : progress(), q = p * p * (3 - 2 * p);
       // Turns the fragment over (front to back) as the hero scrolls away.
-      draw(0.12 + q * Math.PI);
+      draw(0.12 + q * Math.PI + flip);
       c.style.transform = 'translateY(' + (q * 8).toFixed(2) + '%)';
     }
     function queue() { if (!queued) { queued = true; requestAnimationFrame(render); } }
