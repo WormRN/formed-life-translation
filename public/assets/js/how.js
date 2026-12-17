@@ -6,13 +6,13 @@
     var reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
     function set(i) {
       st.forEach(function (s, k) { s.classList.toggle('on', k === i); });
-      icon.style.left = (12.5 + i * 25) + '%';
+      var n = st.length, pad = 50 / n; icon.style.left = (pad + i * (100 - 2 * pad) / (n - 1)) + '%';
     }
     function onScroll() {
       var r = env.getBoundingClientRect(), h = innerHeight;
       // progress from when the stations enter the lower third until they reach the top third
       var p = (h * 0.85 - r.top) / (h * 0.6);
-      set(Math.max(0, Math.min(3, Math.floor(p * 4))));
+      set(Math.max(0, Math.min(st.length - 1, Math.floor(p * st.length))));
     }
     if (!reduce) { addEventListener('scroll', onScroll, { passive: true }); onScroll(); }
     st.forEach(function (s, k) { s.addEventListener('mouseenter', function () { set(k); }); });
