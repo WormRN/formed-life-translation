@@ -95,7 +95,8 @@
     document.title = d.title + ' ' + cur.ch + ' — Formed Life Translation (draft)';
     $('where').textContent = d.title + ' ' + cur.ch;
     $('notice-v').textContent = 'Draft ' + b.version;
-    var html = '<h1 class="r-book">' + esc(d.title) + '</h1><p class="r-ch"><span>Chapter ' + cur.ch + '</span><span class="ver">' + b.version + ' draft</span></p>';
+    var html = '<h1 class="r-book">' + esc(d.title) + '</h1><div class="r-ch"><span>Chapter ' + cur.ch + '</span><span class="ver">' + b.version + ' draft</span><span class="rule"></span>' +
+      '<button type="button" class="listen" id="listen" hidden><span class="ic"><svg class="i-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg><svg class="i-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/></svg></span><span class="lbl">Listen</span><small></small></button></div>';
     C.paras.forEach(function (vs) {
       html += '<div class="para"><span class="bar-l" aria-hidden="true"></span>';
       vs.forEach(function (v, i) {
@@ -118,6 +119,7 @@
     $('prev').onclick = function () { if (prev) location.hash = prev.id + '/' + prev.ch; };
     $('next').onclick = function () { if (next) location.hash = next.id + '/' + next.ch; };
     scrollTo(0, 0);
+    setupListen();
   }
   function navTarget(dir) {
     var bi = CAT.indexOf(cur.meta), ci = cur.meta.open.indexOf(cur.ch) + dir, b = cur.meta;
@@ -143,7 +145,8 @@
     $('bar-ref').textContent = ref(v);
     $('bar-quote').textContent = quote ? '“' + quote + '”' : '';
     var n = notesCovering(v).length + logsFor(v).length; $('bar-n').textContent = n ? String(n) : '';
-    bar.hidden = false;
+    bar.querySelector('.b-listen').hidden = !AU.here;
+    bar.hidden = false; syncOffsets();
     try { history.replaceState(null, '', '#' + cur.book + '/' + cur.ch + '/' + v); } catch (e) {}
     placeBar();
     if (o.scroll) el.scrollIntoView({ block: 'center' });
@@ -151,7 +154,7 @@
   }
   function deselect() {
     if (active) { var el = $('v' + active); el && el.classList.remove('active'); }
-    active = null; quote = ''; bar.hidden = true; placeBar();
+    active = null; quote = ''; bar.hidden = true; placeBar(); syncOffsets();
   }
   textEl.addEventListener('click', function (e) {
     var mk = e.target.closest('.mk'); if (mk) { e.stopPropagation(); toggleNote(mk); return; }
@@ -191,6 +194,7 @@
     var act = b.dataset.act;
     if (act === 'close') { deselect(); closeSheet(); return; }
     if (act === 'stuck') { stuck(); return; }
+    if (act === 'listen') { listenFrom(active); return; }
     openSheet(act);
   });
 
@@ -291,6 +295,185 @@
     if (label) t.querySelector('button').onclick = function () { t.hidden = true; fn(); };
     t.hidden = false; clearTimeout(toastT); toastT = setTimeout(function () { t.hidden = true; }, 5000);
   }
+
+
+  // ---------- listen (read-aloud audio with follow-along highlight) ----------
+  var AU = { el: new Audio(), track: null, here: null, keys: [], speaking: null, autoplay: false, quietUntil: 0, raf: 0 };
+  AU.el.preload = 'none';
+  var player = $('player'), plSeek = $('pl-seek'), audioCache = {};
+  var RATES = [1, 1.25, 1.5, 0.8];
+  if (RATES.indexOf(S.rate) < 0) S.rate = 1;
+
+  function getAudio(id) {
+    if (window.FLT_AUDIO && window.FLT_AUDIO[id]) return Promise.resolve(window.FLT_AUDIO[id]);
+    if (audioCache[id]) return audioCache[id];
+    audioCache[id] = new Promise(function (res) {
+      var s = document.createElement('script'); s.src = '/assets/data/' + id + '-audio.js';
+      s.onload = function () { res(window.FLT_AUDIO && window.FLT_AUDIO[id] || null); };
+      s.onerror = function () { res(null); }; document.head.appendChild(s);
+    });
+    return audioCache[id];
+  }
+  function fmt(t) { t = Math.max(0, Math.floor(t || 0)); return Math.floor(t / 60) + ':' + ('0' + t % 60).slice(-2); }
+  function mins(t) { var m = Math.round(t / 60); return m < 1 ? '1 min' : m + ' min'; }
+
+  function setupListen() {
+    var book = cur.book, ch = cur.ch, btn = $('listen');
+    AU.here = null; AU.speaking = null;
+    getAudio(book).then(function (a) {
+      if (cur.book !== book || cur.ch !== ch) return;
+      var A = a && a[ch];
+      if (!A) return;
+      AU.here = { A: A, book: book, ch: ch };
+      btn.hidden = false; btn.querySelector('small').textContent = mins(A.dur);
+      btn.onclick = function () {
+        if (!isThis()) { openPlayer(); loadTrack(A, book, ch); play(); }
+        else if (AU.el.paused) { openPlayer(); play(); } else AU.el.pause();
+      };
+      if (AU.autoplay) { AU.autoplay = false; openPlayer(); loadTrack(A, book, ch); play(); }
+      else if (!player.hidden && AU.el.paused) loadTrack(A, book, ch);
+      ui(); tick();
+    });
+  }
+  function keysOf(t) { return Object.keys(t).map(Number).sort(function (a, b) { return a - b; }); }
+  function isThis() { return !!AU.track && AU.track.book === cur.book && AU.track.ch === cur.ch; }
+  function loadTrack(A, book, ch) {
+    if (AU.track && AU.track.src === A.src) return;
+    AU.track = { src: A.src, t: A.t, dur: A.dur, book: book, ch: ch, title: cur.data.title };
+    AU.keys = keysOf(A.t);
+    AU.el.src = A.src; AU.el.preload = 'auto';
+    AU.el.playbackRate = S.rate;
+    setSpeaking(null);
+    $('pl-where').textContent = cur.data.title + ' ' + ch;
+    $('pl-dur').textContent = fmt(A.dur); $('pl-cur').textContent = '0:00'; plSeek.value = '0';
+    media();
+    ui();
+  }
+  function play() {
+    if (!AU.track) return;
+    AU.el.playbackRate = S.rate;
+    var p = AU.el.play();
+    if (p && p.catch) p.catch(function () { ui(); toast('Tap play to start listening.'); });
+  }
+  function openPlayer() { if (player.hidden) { player.hidden = false; app.classList.add('listening'); syncOffsets(); } }
+  function closePlayer() {
+    AU.el.pause(); player.hidden = true; app.classList.remove('listening'); setSpeaking(null); syncOffsets(); ui();
+  }
+  function syncOffsets() {
+    var h = player.hidden ? 0 : player.offsetHeight + 10;
+    app.style.setProperty('--pl-h', h + 'px');
+    app.style.setProperty('--bar-h', bar.hidden ? '0px' : (bar.offsetHeight + 10) + 'px');
+  }
+  function verseAt(t) {
+    var k = AU.keys, T = AU.track.t, v = null;
+    for (var i = 0; i < k.length; i++) { if (T[k[i]] <= t + 0.04) v = k[i]; else break; }
+    return v;
+  }
+  function setSpeaking(v) {
+    if (AU.speaking === v) return;
+    if (AU.speaking) { var o = $('v' + AU.speaking); o && o.classList.remove('speaking'); }
+    AU.speaking = v;
+    if (v && isThis()) {
+      var el = $('v' + v); if (el) { el.classList.add('speaking'); follow(el); }
+      if ('mediaSession' in navigator && cur.data) try { navigator.mediaSession.metadata.title = AU.track.title + ' ' + AU.track.ch + ':' + v; } catch (e) {}
+    }
+  }
+  function follow(el) {
+    if (Date.now() < AU.quietUntil || AU.el.paused) return;
+    var r = el.getBoundingClientRect(), vh = innerHeight, bottom = vh - (player.hidden ? 0 : player.offsetHeight + 30) - (bar.hidden ? 0 : bar.offsetHeight + 10);
+    if (r.top < 90 || r.top > bottom - Math.min(r.height, 120)) {
+      var y = scrollY + r.top - Math.max(100, (bottom - Math.min(r.height, bottom * 0.6)) * 0.35);
+      scrollTo({ top: y, behavior: 'smooth' });
+    }
+  }
+  // pause auto-follow briefly when the reader scrolls on their own
+  ['wheel', 'touchmove'].forEach(function (ev) { addEventListener(ev, function () { AU.quietUntil = Date.now() + 6000; }, { passive: true }); });
+  addEventListener('keydown', function (e) { if (/^(Arrow|Page|Home|End)/.test(e.key)) AU.quietUntil = Date.now() + 6000; });
+
+  function tick() {
+    cancelAnimationFrame(AU.raf);
+    if (!AU.track) return;
+    var t = AU.el.currentTime, d = AU.el.duration || AU.track.dur;
+    if (!seeking) plSeek.value = String(Math.round(1000 * t / d));
+    $('pl-cur').textContent = fmt(t);
+    setSpeaking(isThis() ? verseAt(t) : null);
+    if (!AU.el.paused) AU.raf = requestAnimationFrame(tick);
+  }
+  function ui() {
+    var playing = isThis() && !AU.el.paused;
+    player.classList.toggle('playing', !AU.el.paused);
+    $('pl-play').setAttribute('aria-label', AU.el.paused ? 'Play' : 'Pause');
+    $('pl-rate').textContent = (S.rate === 1 ? '1' : String(S.rate)) + '×';
+    var btn = $('listen');
+    if (btn) {
+      btn.classList.toggle('playing', playing);
+      btn.querySelector('.lbl').textContent = playing ? 'Pause' : (isThis() && AU.el.currentTime > 0 ? 'Resume' : 'Listen');
+    }
+    if ('mediaSession' in navigator) try { navigator.mediaSession.playbackState = AU.el.paused ? 'paused' : 'playing'; } catch (e) {}
+  }
+  function media() {
+    if (!('mediaSession' in navigator)) return;
+    try {
+      navigator.mediaSession.metadata = new MediaMetadata({ title: cur.data.title + ' ' + AU.track.ch, artist: 'Formed Life Translation', album: 'Draft ' + (cur.meta.version || 'v0.5') + ' · read aloud', artwork: [{ src: '/assets/img/cover-512.png', sizes: '512x512', type: 'image/png' }] });
+      navigator.mediaSession.setActionHandler('play', play);
+      navigator.mediaSession.setActionHandler('pause', function () { AU.el.pause(); });
+      navigator.mediaSession.setActionHandler('previoustrack', function () { step(-1); });
+      navigator.mediaSession.setActionHandler('nexttrack', function () { step(1); });
+      navigator.mediaSession.setActionHandler('seekbackward', function () { AU.el.currentTime = Math.max(0, AU.el.currentTime - 10); });
+      navigator.mediaSession.setActionHandler('seekforward', function () { AU.el.currentTime = Math.min(AU.el.duration || 1e9, AU.el.currentTime + 10); });
+    } catch (e) {}
+  }
+  function step(dir) {
+    if (!AU.track) return;
+    var t = AU.el.currentTime, v = verseAt(t), k = AU.keys, T = AU.track.t, i = v ? k.indexOf(v) : -1;
+    var target;
+    if (dir < 0) target = (v && t - T[v] > 1.5) ? T[v] : (i > 0 ? T[k[i - 1]] : 0);
+    else target = i + 1 < k.length ? T[k[i + 1]] : null;
+    if (target == null) return;
+    AU.quietUntil = 0; AU.el.currentTime = target; tick();
+  }
+  function listenFrom(v) {
+    if (!AU.here) return;
+    if (!isThis()) loadTrack(AU.here.A, AU.here.book, AU.here.ch);
+    openPlayer();
+    var go = function () { AU.el.currentTime = AU.track.t[v]; AU.quietUntil = 0; play(); };
+    if (AU.el.readyState >= 1) go(); else { AU.el.addEventListener('loadedmetadata', go, { once: true }); AU.el.load(); }
+    deselect(); closeSheet();
+  }
+  var seeking = false;
+  plSeek.addEventListener('input', function () {
+    seeking = true; var d = AU.el.duration || (AU.track && AU.track.dur) || 0;
+    $('pl-cur').textContent = fmt(d * plSeek.value / 1000);
+  });
+  plSeek.addEventListener('change', function () {
+    var d = AU.el.duration || (AU.track && AU.track.dur) || 0;
+    AU.el.currentTime = d * plSeek.value / 1000; seeking = false; AU.quietUntil = 0; tick();
+  });
+  $('pl-play').addEventListener('click', function () { if (AU.el.paused) play(); else AU.el.pause(); });
+  $('pl-back').addEventListener('click', function () { step(-1); });
+  $('pl-fwd').addEventListener('click', function () { step(1); });
+  $('pl-x').addEventListener('click', closePlayer);
+  $('pl-rate').addEventListener('click', function () {
+    S.rate = RATES[(RATES.indexOf(S.rate) + 1) % RATES.length]; save('flt-reader', S);
+    AU.el.playbackRate = S.rate; ui();
+  });
+  $('pl-where').addEventListener('click', function () {
+    if (AU.track && !isThis()) location.hash = AU.track.book + '/' + AU.track.ch;
+    else if (AU.speaking) { var el = $('v' + AU.speaking); el && el.scrollIntoView({ block: 'center', behavior: 'smooth' }); AU.quietUntil = 0; }
+  });
+  AU.el.addEventListener('play', function () { ui(); tick(); });
+  AU.el.addEventListener('pause', function () { ui(); tick(); });
+  AU.el.addEventListener('seeked', tick);
+  AU.el.addEventListener('ended', function () {
+    setSpeaking(null); ui();
+    var b = CAT.filter(function (x) { return x.id === AU.track.book; })[0], i = b ? b.open.indexOf(AU.track.ch) : -1;
+    if (b && i >= 0 && i + 1 < b.open.length) {
+      AU.autoplay = true; toast('Continuing with ' + b.title + ' ' + b.open[i + 1] + '…');
+      location.hash = b.id + '/' + b.open[i + 1];
+    } else if (b) { toast('That’s the end of ' + b.title + '.'); }
+  });
+  AU.el.addEventListener('error', function () { if (!player.hidden) toast('The audio couldn’t be loaded. Please check your connection.'); ui(); });
+  addEventListener('resize', syncOffsets);
 
   addEventListener('resize', placeBar);
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(placeBar);

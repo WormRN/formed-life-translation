@@ -39,6 +39,20 @@
     <p><a href="/">Home</a> · <a href="/why/">Why the FLT</a> · <a href="/how/">How we translate</a> · <a href="/get-involved/">Get involved</a></p>
   </footer>
 
+
+  <!-- audio player -->
+  <div class="r-player" id="player" role="region" aria-label="Listen to this chapter" hidden>
+    <button type="button" class="pl-play" id="pl-play" aria-label="Play"><svg class="i-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg><svg class="i-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/></svg></button>
+    <div class="pl-mid">
+      <div class="pl-top"><b id="pl-where"></b><span class="pl-time"><span id="pl-cur">0:00</span><span class="tot"> / <span id="pl-dur">0:00</span></span></span><button type="button" class="pl-rate" id="pl-rate" aria-label="Playback speed">1×</button></div>
+      <input type="range" id="pl-seek" min="0" max="1000" step="1" value="0" aria-label="Position in chapter">
+      <div class="pl-sub">Read aloud by an AI voice from the v0.5 draft</div>
+    </div>
+    <button type="button" class="pl-sm" id="pl-back" aria-label="Previous verse"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5h2v14H6zM19 5.5v13L9.5 12z"/></svg></button>
+    <button type="button" class="pl-sm" id="pl-fwd" aria-label="Next verse"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 5h2v14h-2zM5 5.5v13L14.5 12z"/></svg></button>
+    <button type="button" class="pl-sm pl-x" id="pl-x" aria-label="Close player">×</button>
+  </div>
+
   <!-- verse action bar -->
   <div class="r-bar" id="bar" role="toolbar" aria-label="Verse actions" hidden>
     <div class="r-bar-ref"><b id="bar-ref"></b><span id="bar-quote"></span></div>
@@ -47,6 +61,7 @@
       <button type="button" data-act="notes"><span>Notes</span><i id="bar-n"></i></button>
       <button type="button" data-act="greek"><span>Greek</span></button>
       <button type="button" data-act="stuck"><span>I got stuck here</span></button>
+      <button type="button" data-act="listen" class="b-listen" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg><span>Listen from here</span></button>
       <button type="button" class="x" data-act="close" aria-label="Deselect verse">×</button>
     </div>
   </div>

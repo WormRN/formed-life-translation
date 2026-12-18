@@ -9,3 +9,9 @@
 
 /api/*
   Cache-Control: no-store
+
+/assets/audio/*
+  Cache-Control: public, max-age=86400
+
+/assets/data/*
+  Cache-Control: public, max-age=300

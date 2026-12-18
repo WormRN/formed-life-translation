@@ -7,7 +7,7 @@ window.FLT_CATALOG = {
     { n: 2,  id: 'colossians',      title: 'Colossians',      ch: 4,  version: 'v0.5', open: [1,2,3,4], label: 'Open for review' },
     { n: 3,  id: 'philemon',        title: 'Philemon',        ch: 1,  version: 'v0.5', open: [1],       label: 'Open for review' },
     { n: 4,  id: 'ephesians',       title: 'Ephesians',       ch: 6,  version: 'v0.5', open: [1,2,3,4,5,6], label: 'Open for review' },
-    { n: 5,  id: 'galatians',       title: 'Galatians',       ch: 6,  version: 'v0.5', open: [1,2,3,4], partial: { 4: 20 }, label: 'In progress', note: 'Chapters 1–4:20 open' },
+    { n: 5,  id: 'galatians',       title: 'Galatians',       ch: 6,  version: 'v0.5', open: [1,2,3,4,5,6], label: 'Open for review' },
     { n: 6,  title: '1 Thessalonians', ch: 5 },
     { n: 7,  title: '2 Thessalonians', ch: 3 },
     { n: 8,  title: 'Titus',           ch: 3 },
