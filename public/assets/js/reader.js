@@ -380,11 +380,14 @@
   }
   function follow(el) {
     if (Date.now() < AU.quietUntil || AU.el.paused) return;
-    var r = el.getBoundingClientRect(), vh = innerHeight, bottom = vh - (player.hidden ? 0 : player.offsetHeight + 30) - (bar.hidden ? 0 : bar.offsetHeight + 10);
-    if (r.top < 90 || r.top > bottom - Math.min(r.height, 120)) {
-      var y = scrollY + r.top - Math.max(100, (bottom - Math.min(r.height, bottom * 0.6)) * 0.35);
-      scrollTo({ top: y, behavior: 'smooth' });
-    }
+    // keep the whole verse being read in the middle of the visible reading area
+    var top = document.querySelector('.r-top'), r = el.getBoundingClientRect();
+    var bandTop = (top ? top.offsetHeight : 60) + 12;
+    var bandBottom = innerHeight - (player.hidden ? 0 : player.offsetHeight + 26) - (bar.hidden ? 0 : bar.offsetHeight + 10) - 12;
+    var band = bandBottom - bandTop, y;
+    if (r.height <= band * 0.92) y = scrollY + r.top - (bandTop + (band - r.height) / 2);
+    else y = scrollY + r.top - bandTop - 8;   // taller than the screen: start of the verse at the top
+    if (Math.abs(y - scrollY) > 6) scrollTo({ top: Math.max(0, y), behavior: 'smooth' });
   }
   // pause auto-follow briefly when the reader scrolls on their own
   ['wheel', 'touchmove'].forEach(function (ev) { addEventListener(ev, function () { AU.quietUntil = Date.now() + 6000; }, { passive: true }); });

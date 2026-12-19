@@ -10,9 +10,10 @@
   var pct = Math.max(1, (full + part * 0.5) / C.totalChapters * 100);
   var p = document.getElementById('progress');
   if (p) p.innerHTML = '<span><b style="color:#FBF4E4;font-weight:600">' + (full + part) + ' of ' + C.totalChapters + '</b> New Testament chapters open for review</span><span class="bar" aria-hidden="true"><i style="width:' + pct.toFixed(1) + '%"></i></span>';
+  var nextN = (C.books.filter(function (b) { return !b.id; })[0] || {}).n;
   var ol = document.getElementById('order');
   if (ol) ol.innerHTML = C.books.map(function (b) {
-    var st = b.id ? (b.label === 'In progress' ? 'In progress' : 'Open for review') : (b.n === 6 ? 'Up next' : 'Planned');
+    var st = b.id ? (b.label === 'In progress' ? 'In progress' : 'Open for review') : (b.n === nextN ? 'Up next' : 'Planned');
     return '<li class="' + (b.id ? 'open' : '') + '"><span><span class="n">' + b.n + '</span><b>' + b.title + '</b></span><em>' + st + ' · ' + b.ch + ' ch.</em></li>';
   }).join('');
 })();
