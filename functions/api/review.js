@@ -16,7 +16,7 @@ async function sha256(s) {
   return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
 }
 
-export async function onRequestPost({ request, env }) {
+export async function onRequestPost({ request, env, waitUntil }) {
   if (!env.DB) return json({ ok: false, error: 'Review storage is not connected yet.' }, 503);
   if (!(request.headers.get('Content-Type') || '').includes('application/json')) return json({ ok: false, error: 'Expected JSON.' }, 415);
   if (Number(request.headers.get('Content-Length') || 0) > 24000) return json({ ok: false, error: 'That is too long to send.' }, 413);
@@ -68,6 +68,39 @@ export async function onRequestPost({ request, env }) {
     b.reading_greek ? 1 : 0, email || null, (request.cf && request.cf.country) || null, ip_hash,
     str(request.headers.get('User-Agent') || '', 300)
   ).run();
+
+  // Email the editor about suggestions and general notes ("I got stuck" taps are only stored).
+  if (env.NOTIFY && kind !== 'stuck') {
+    const id = r.meta.last_row_id;
+    const label = { greek: { none: 'No', little: 'A little', comfortable: 'Comfortably' },
+                    teaches: { yes: 'Yes', no: 'No' }, familiarity: { new: 'New to it', somewhat: 'Somewhat', well: 'Well' } };
+    const link = kind === 'general' ? 'https://formed.bible/get-involved/#contact'
+      : `https://formed.bible/read/#${book}/${chapter}/${verse}`;
+    const lines = [
+      kind === 'general' ? 'A general note from the Contact the editor form.' : `A suggestion on ${verse_ref} (${text_version}).`,
+      '',
+      quote ? `Words highlighted: "${quote}"` : null,
+      category ? `About: ${category}` : null,
+      quote || category ? '' : null,
+      suggestion,
+      '',
+      `Reads Greek: ${label.greek[greek] || 'Not answered'}`,
+      `Teaches or preaches: ${label.teaches[teaches] || 'Not answered'}`,
+      `Knows the Bible: ${label.familiarity[familiarity] || 'Not answered'}`,
+      email ? `Email: ${email} (reply to this message to answer them)` : 'No email given, so no reply is possible.',
+      '',
+      kind === 'general' ? '' : `Open the verse: ${link}`,
+      `Note #${id}, saved in the review database.`,
+    ].filter(x => x !== null);
+    const subject = kind === 'general'
+      ? `General note: ${suggestion.slice(0, 60)}${suggestion.length > 60 ? '…' : ''}`
+      : `Suggestion on ${verse_ref}: ${suggestion.slice(0, 50)}${suggestion.length > 50 ? '…' : ''}`;
+    const send = env.NOTIFY.fetch('https://flt-notify/send', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ subject, text: lines.join('\n'), replyTo: email || undefined }),
+    }).catch(() => {});
+    if (waitUntil) waitUntil(send); else await send;
+  }
 
   return json({ ok: true, id: r.meta.last_row_id, verse_ref, text_version });
 }
