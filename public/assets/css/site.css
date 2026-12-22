@@ -284,3 +284,10 @@ img,svg{display:block;max-width:100%}
 .prose q{quotes:"“" "”";font-style:italic;color:var(--cream)}
 .word .refs a{color:var(--gold);text-decoration:none}
 @media (max-width:900px){.envelope.five .stations{grid-template-columns:1fr 1fr}.station.human-st{grid-column:1 / -1}}
+/* packet rework, Dec 2026 */
+.station p.sub{font:600 10.5px/1 var(--sans)!important;letter-spacing:.14em;text-transform:uppercase;color:var(--gold)!important;margin:-2px 0 8px!important}
+.prose ul.gates{list-style:none;padding:0;margin:1.2em 0 1.4em;border-top:1px solid rgba(243,235,218,.12)}
+.prose ul.gates li{display:grid;grid-template-columns:64px 1fr;gap:16px;padding:16px 0;border-bottom:1px solid rgba(243,235,218,.12);margin:0}
+.prose ul.gates li b{font:400 26px/1.2 var(--display);color:var(--gold)}
+.prose ul.gates li span{font:400 18px/1.65 var(--serif);color:var(--cream-2)}
+.prose p.small-note{font:400 15.5px/1.6 var(--sans);color:var(--cream-3)}

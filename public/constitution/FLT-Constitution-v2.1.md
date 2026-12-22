@@ -1,12 +1,12 @@
 # The Formed Life Translation
 
-## Constitution — Version 2.0
+## Constitution — Version 2.1
 
 > **The Formed Life Translation renders the meaning of the Greek New Testament into clear, natural, dignified English for readers who bring little or no religious background to the text. It aims to make Scripture genuinely understandable on a first reading or hearing without reducing what Scripture means.**
 
 This Constitution is the highest governing document of the Formed Life Translation project. Every other governing document implements this Constitution and remains subordinate to it.
 
-Version 2.0 rests on a materially different translation philosophy from Version 1. It supersedes the earlier Constitution, which remains archived as a historical record.
+Version 2.1 refines Version 2.0 by removing comparisons to other English translations from Section 3. Version 2.0 superseded Version 1, which remains archived as a historical record.
 
 ---
 
@@ -35,9 +35,9 @@ FLT does not lower, sanitize, or domesticate the message of Scripture. It remove
 
 ## 3. Translation Position
 
-FLT is a dynamic-equivalence translation positioned near the NLT side of the translation spectrum: generally freer than the CSB and more restrained than *The Message*.
+FLT is a meaning-first, dynamic-equivalence translation. It translates the full thought and natural force of the Greek into clear, contemporary English rather than reproducing Greek word order or formal sentence structure, while staying strictly bound to the Greek text rather than drifting into loose paraphrase.
 
-This comparison describes its intended degree of naturalness. Existing translations do not serve as its source, template, or drafting baseline.
+Existing English translations do not serve as its source, template, or drafting baseline.
 
 ---
 
@@ -531,4 +531,4 @@ A change to any of the following requires a new constitutional version:
 
 ---
 
-*End of Constitution v2.0.*
+*End of Constitution v2.1.*
