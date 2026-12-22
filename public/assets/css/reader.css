@@ -235,3 +235,9 @@ html[data-theme="dark"] .msg.ok{color:#A9DDBE}html[data-theme="dark"] .msg.err{c
 }
 @media (min-width:1101px){ .r-app.sheet-open .r-player{left:calc(50% - 220px)} }
 @media (min-width:761px) and (max-width:1100px){ .r-app.sheet-open .r-player{left:calc(50% - 220px);width:min(600px,calc(100vw - 470px))} }
+
+/* hymn / poetry lines inside a verse (e.g. 1 Timothy 3:16) */
+.verse .poem{display:block;margin:.35em 0 .2em}
+.verse .pl{display:block;padding-left:2.2em;text-indent:-1em}
+.verse.speaking .poem{background:var(--say);border-radius:4px}
+.verse.active .poem{background:var(--sel);border-radius:4px}

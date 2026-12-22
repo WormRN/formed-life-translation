@@ -11,7 +11,7 @@
   function load(k, d) { try { var v = JSON.parse(localStorage.getItem(k)); return v ? Object.assign({}, d, v) : d; } catch (e) { return d; } }
   function save(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
   function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
-  function rich(s) { return esc(s).replace(/\*([^*]+)\*/g, '<em>$1</em>'); }
+  function rich(s) { return esc(s).replace(/ \/\/ /g, ' / ').replace(/\*([^*]+)\*/g, '<em>$1</em>'); }
   function ref(v) { return cur.data.title + ' ' + cur.ch + ':' + v; }
   function osis(v) { return cur.data.osis + ' ' + cur.ch + ':' + v; }
   function covers(n, c, v) { var a = n.c * 1000 + n.v, b = n.c2 * 1000 + n.v2, x = c * 1000 + v; return x >= a && x <= b; }
@@ -100,7 +100,7 @@
     C.paras.forEach(function (vs) {
       html += '<div class="para"><span class="bar-l" aria-hidden="true"></span>';
       vs.forEach(function (v, i) {
-        var en = esc(C.verses[v].en).replace(/\*([^*<>]+)\*/g, '<em>$1</em>');
+        var en = esc(C.verses[v].en).replace(/\*([^*<>]+)\*/g, '<em>$1</em>').replace(/ \/\/ ([^]*)$/, function (m, rest) { return '<span class="poem">' + rest.split(' // ').map(function (l) { return '<span class="pl">' + l + '</span>'; }).join('') + '</span>'; });
         notesFor(v).forEach(function (n) {
           var idx = d.notes.indexOf(n);
           var mk = '<button type="button" class="mk ' + n.type + '" data-note="' + idx + '" aria-expanded="false" aria-label="' + TYPE[n.type] + '">' + (n.type === 'rn' ? '‡' : '†') + '</button>';
@@ -325,6 +325,7 @@
       var A = a && a[ch];
       if (!A) return;
       AU.here = { A: A, book: book, ch: ch };
+      if (!bar.hidden) { bar.querySelector('.b-listen').hidden = false; syncOffsets(); }
       btn.hidden = false; btn.querySelector('small').textContent = mins(A.dur);
       btn.onclick = function () {
         if (!isThis()) { openPlayer(); loadTrack(A, book, ch); play(); }
