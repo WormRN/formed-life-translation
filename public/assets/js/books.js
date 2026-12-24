@@ -19,7 +19,7 @@ window.FLT_CATALOG = {
     { n: 7,  id: '2thessalonians',  title: '2 Thessalonians', ch: 3,  version: 'v0.5', open: [1,2,3],     label: 'Open for review' },
     { n: 8,  id: 'titus',           title: 'Titus',           ch: 3,  version: 'v0.5', open: [1,2,3],     label: 'Open for review' },
     { n: 9,  id: '1timothy',        title: '1 Timothy',       ch: 6,  version: 'v0.5', open: [1,2,3,4,5,6], label: 'Open for review' },
-    { n: 10, title: '2 Timothy',       ch: 4 },
+    { n: 10, id: '2timothy',        title: '2 Timothy',       ch: 4,  version: 'v0.5', open: [1,2,3,4],   label: 'Open for review' },
     { n: 11, title: '1 Corinthians',   ch: 16 },
     { n: 12, title: '2 Corinthians',   ch: 13 },
     { n: 13, title: 'Romans',          ch: 16 },

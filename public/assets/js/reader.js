@@ -114,7 +114,7 @@
           var idx = d.notes.indexOf(n);
           var mk = '<button type="button" class="mk ' + n.type + '" data-note="' + idx + '" aria-expanded="false" aria-label="' + TYPE[n.type] + '">' + (n.type === 'rn' ? '‡' : '†') + '</button>';
           var a = n.anchor ? esc(n.anchor) : null, at = a ? en.indexOf(a) : -1;
-          en = at >= 0 ? en.slice(0, at + a.length) + mk + en.slice(at + a.length) : en + mk;
+          en = at >= 0 ? en.slice(0, at + a.length) + mk + en.slice(at + a.length) : (/<\/span><\/span>$/.test(en) ? en.slice(0, -14) + mk + '</span></span>' : en + mk);
         });
         html += '<span class="verse" id="v' + v + '" data-v="' + v + '" tabindex="0" role="button" aria-label="' + esc(d.title + ' ' + cur.ch + ':' + v) + '">' + (en.indexOf('<span class="poem"><span class="pl">') === 0 ? en.replace('<span class="pl">', '<span class="pl"><span class="vn">' + v + '</span>') : '<span class="vn">' + v + '</span>' + en) + '<span class="gr"' + origAttr() + '>' + esc(C.verses[v].gr) + '</span></span>' + (i < vs.length - 1 ? ' ' : '');
       });
