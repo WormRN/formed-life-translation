@@ -6,6 +6,7 @@ const TEACHES = ['', 'yes', 'no'];
 const FAMILIARITY = ['', 'new', 'somewhat', 'well'];
 const VERSE_REF = /^[1-3]?[A-Za-z]{2,6} \d{1,3}:\d{1,3}$/;
 const TEXT_VERSION = /^[a-z0-9-]{2,40}-v\d+\.\d+(\.\d+)?$/;
+const OT_BOOKS = ['ruth', 'jonah']; // Old Testament books: the background question asks about Hebrew
 const LIMIT_PER_HOUR = { suggestion: 40, stuck: 120, general: 10 };
 
 const json = (body, status = 200) =>
@@ -84,7 +85,7 @@ export async function onRequestPost({ request, env, waitUntil }) {
       quote || category ? '' : null,
       suggestion,
       '',
-      `Reads Greek: ${label.greek[greek] || 'Not answered'}`,
+      `Reads ${OT_BOOKS.includes(book) ? 'Hebrew' : 'Greek'}: ${label.greek[greek] || 'Not answered'}`,
       `Teaches or preaches: ${label.teaches[teaches] || 'Not answered'}`,
       `Knows the Bible: ${label.familiarity[familiarity] || 'Not answered'}`,
       email ? `Email: ${email} (reply to this message to answer them)` : 'No email given, so no reply is possible.',

@@ -1,7 +1,14 @@
 // The FLT catalog: translation order, status, and which chapters are open for review.
 // To open a new book or chapter: add its data file in /assets/data and update `open` here.
+// `books` is the New Testament translation order; `ot` lists the Old Testament books that are open.
 window.FLT_CATALOG = {
   totalChapters: 260,
+  otTotalChapters: 929,
+  // Old Testament books open for review, in Bible order (translated from the Hebrew of the Westminster Leningrad Codex)
+  ot: [
+    { id: 'ruth',  title: 'Ruth',  ch: 4, version: 'v0.5', open: [1,2,3,4], label: 'Open for review', testament: 'OT' },
+    { id: 'jonah', title: 'Jonah', ch: 4, version: 'v0.5', open: [1,2,3,4], label: 'Open for review', testament: 'OT' }
+  ],
   books: [
     { n: 1,  id: 'philippians',     title: 'Philippians',     ch: 4,  version: 'v0.5', open: [1,2,3,4], label: 'Open for review', note: 'Made with our earlier process' },
     { n: 2,  id: 'colossians',      title: 'Colossians',      ch: 4,  version: 'v0.5', open: [1,2,3,4], label: 'Open for review' },

@@ -1,7 +1,7 @@
 // Formed Life Translation reader: read first; a review is never more than two taps away.
 (function () {
   'use strict';
-  var CAT = window.FLT_CATALOG.books.filter(function (b) { return b.id; });
+  var CAT = (window.FLT_CATALOG.ot || []).concat(window.FLT_CATALOG.books).filter(function (b) { return b.id; });
   var $ = function (id) { return document.getElementById(id); };
   var app = $('app'), textEl = $('text'), bar = $('bar'), sheet = $('sheet'), scrim = $('scrim');
   var S = load('flt-reader', { theme: 'light', greek: false, tn: false, size: 0, notice: true, last: 'philippians/1' });
@@ -19,6 +19,8 @@
   function notesCovering(v) { return cur.data.notes.filter(function (n) { return covers(n, cur.ch, v); }); }
   function logsFor(v) { return cur.data.log.filter(function (n) { return covers(n, cur.ch, v); }); }
   var TYPE = { rn: 'Reader note', tn: 'Translator’s note' };
+  function orig() { return (cur.data && cur.data.origName) || 'Greek'; }
+  function origAttr() { return cur.data && cur.data.lang === 'hbo' ? ' lang="hbo" dir="rtl"' : ' lang="grc"'; }
 
   // ---------- settings ----------
   function applySettings() {
@@ -50,13 +52,18 @@
   document.addEventListener('click', closePops);
 
   function renderPicker() {
-    var html = CAT.map(function (b) {
+    var html = '', last = null;
+    CAT.forEach(function (b) {
+      var t = b.testament || 'NT';
+      if (t !== last) { html += '<p class="tm">' + (t === 'OT' ? 'Old Testament' : 'New Testament') + '</p>'; last = t; }
+      html += (function () {
       var chs = b.open.map(function (c) {
         var part = b.partial && b.partial[c];
         return '<a href="#' + b.id + '/' + c + '" class="' + (b.id === cur.book && c === cur.ch ? 'cur ' : '') + (part ? 'part' : '') + '"' + (part ? ' title="Verses 1–' + part + ' so far"' : '') + '>' + c + '</a>';
       }).join('');
       return '<div class="bk"><h3>' + b.title + '<span>' + b.version + (b.note ? ' · ' + b.note : '') + '</span></h3><div class="chs">' + chs + '</div></div>';
-    }).join('');
+      })();
+    });
     $('picker').innerHTML = html + '<p class="more">More books will open as they reach v0.5. <a href="/#reading-room">See the translation order</a>.</p>';
     $('picker').querySelectorAll('a[href^="#"]').forEach(function (a) { a.addEventListener('click', closePops); });
   }
@@ -95,19 +102,21 @@
     document.title = d.title + ' ' + cur.ch + ' — Formed Life Translation (draft)';
     $('where').textContent = d.title + ' ' + cur.ch;
     $('notice-v').textContent = 'Draft ' + b.version;
+    $('opt-greek-l').textContent = 'Show the ' + orig() + ' under every verse';
+    $('bar-orig').textContent = orig();
     var html = '<h1 class="r-book">' + esc(d.title) + '</h1><div class="r-ch"><span>Chapter ' + cur.ch + '</span><span class="ver">' + b.version + ' draft</span><span class="rule"></span>' +
       '<button type="button" class="listen" id="listen" hidden><span class="ic"><svg class="i-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg><svg class="i-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/></svg></span><span class="lbl">Listen</span><small></small></button></div>';
     C.paras.forEach(function (vs) {
       html += '<div class="para"><span class="bar-l" aria-hidden="true"></span>';
       vs.forEach(function (v, i) {
-        var en = esc(C.verses[v].en).replace(/\*([^*<>]+)\*/g, '<em>$1</em>').replace(/ \/\/ ([^]*)$/, function (m, rest) { return '<span class="poem">' + rest.split(' // ').map(function (l) { return '<span class="pl">' + l + '</span>'; }).join('') + '</span>'; });
+        var en = esc(C.verses[v].en).replace(/\*([^*<>]+)\*/g, '<em>$1</em>').replace(/(?:^| )\/\/ ([^]*)$/, function (m, rest) { return '<span class="poem">' + rest.split(' // ').map(function (l) { return '<span class="pl">' + l + '</span>'; }).join('') + '</span>'; });
         notesFor(v).forEach(function (n) {
           var idx = d.notes.indexOf(n);
           var mk = '<button type="button" class="mk ' + n.type + '" data-note="' + idx + '" aria-expanded="false" aria-label="' + TYPE[n.type] + '">' + (n.type === 'rn' ? '‡' : '†') + '</button>';
           var a = n.anchor ? esc(n.anchor) : null, at = a ? en.indexOf(a) : -1;
           en = at >= 0 ? en.slice(0, at + a.length) + mk + en.slice(at + a.length) : en + mk;
         });
-        html += '<span class="verse" id="v' + v + '" data-v="' + v + '" tabindex="0" role="button" aria-label="' + esc(d.title + ' ' + cur.ch + ':' + v) + '"><span class="vn">' + v + '</span>' + en + '<span class="gr" lang="grc">' + esc(C.verses[v].gr) + '</span></span>' + (i < vs.length - 1 ? ' ' : '');
+        html += '<span class="verse" id="v' + v + '" data-v="' + v + '" tabindex="0" role="button" aria-label="' + esc(d.title + ' ' + cur.ch + ':' + v) + '">' + (en.indexOf('<span class="poem"><span class="pl">') === 0 ? en.replace('<span class="pl">', '<span class="pl"><span class="vn">' + v + '</span>') : '<span class="vn">' + v + '</span>' + en) + '<span class="gr"' + origAttr() + '>' + esc(C.verses[v].gr) + '</span></span>' + (i < vs.length - 1 ? ' ' : '');
       });
       html += '</div>';
     });
@@ -213,7 +222,7 @@
         '<button class="send" type="submit" id="s-send">Send suggestion</button>' +
         '<p class="msg" id="s-msg" role="status" aria-live="polite"></p>' +
         '<div class="opt"><h3>About you <span style="font-weight:400;color:var(--fg-3)">(optional, remembered on this device)</span></h3><p class="s">These help us weigh each suggestion. Every answer is welcome.</p>' +
-        '<div class="q"><p class="t">Do you read Greek?</p><div class="chips">' + chips('greek', [['none', 'Not at all'], ['little', 'A little'], ['comfortable', 'Comfortably']], P.greek) + '</div></div>' +
+        '<div class="q"><p class="t">Do you read ' + orig() + '?</p><div class="chips">' + chips('greek', [['none', 'Not at all'], ['little', 'A little'], ['comfortable', 'Comfortably']], P.greek) + '</div></div>' +
         '<div class="q"><p class="t">Do you teach or preach from the Bible?</p><div class="chips">' + chips('teaches', [['yes', 'Yes'], ['no', 'No']], P.teaches) + '</div></div>' +
         '<div class="q"><p class="t">How well do you know the Bible?</p><div class="chips">' + chips('familiarity', [['new', 'New to it'], ['somewhat', 'Somewhat'], ['well', 'Very well']], P.familiarity) + '</div></div>' +
         '<label class="fl" for="s-email" style="margin-top:6px">Email, if you’d like a reply</label><input type="email" id="s-email" maxlength="254" autocomplete="email" value="' + esc(P.email || '') + '"></div>' +
@@ -227,11 +236,14 @@
       }).join('') : '<p class="muted-s">No notes on this verse.</p>') + '</div>';
       body += '<div class="sec"><h3>From the editorial log</h3>' + (ls.length ? ls.map(function (l) {
         return '<div class="logx"><b>' + esc(d.title + ' ' + l.ref) + ' · ' + esc(l.label) + '</b>' + rich(l.text) + '</div>';
-      }).join('') + '<p class="muted-s">“Sol” is ChatGPT. The “fidelity brake” is Claude’s check against the Greek.</p>' : '<p class="muted-s">' + (cur.book === 'philippians' ? 'Philippians was made with our earlier process, before the editorial log was kept in this form.' : 'No log entry for this verse.') + '</p>') + '</div>';
+      }).join('') + '<p class="muted-s">“Sol” is ChatGPT. The “fidelity brake” is Claude’s check against the ' + orig() + '.</p>' : '<p class="muted-s">' + (cur.book === 'philippians' ? 'Philippians was made with our earlier process, before the editorial log was kept in this form.' : 'No log entry for this verse.') + '</p>') + '</div>';
     } else if (mode === 'greek') {
-      $('sheet-kind').textContent = 'SBL Greek New Testament';
-      body = '<p class="greek-big" lang="grc">' + esc(C.verses[v].gr) + '</p><p class="attrib">SBLGNT, © 2010 Society of Biblical Literature and Logos Bible Software, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Markers for manuscript differences are omitted; the translator’s notes describe the important ones.</p>' +
-        '<label class="toggle-row"><span>Show the Greek under every verse</span><input type="checkbox" id="g-under"' + (S.greek ? ' checked' : '') + '></label>';
+      var heb = d.lang === 'hbo';
+      $('sheet-kind').textContent = heb ? 'Westminster Leningrad Codex' : 'SBL Greek New Testament';
+      body = '<p class="greek-big"' + origAttr() + '>' + esc(C.verses[v].gr) + '</p>' + (heb
+        ? '<p class="attrib">Hebrew text of the Westminster Leningrad Codex (public domain), from the <a href="https://github.com/openscriptures/morphhb">Open Scriptures Hebrew Bible</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Where the written text (ketiv) differs from the traditional reading (qere), the reading is shown; the translator’s notes describe the important ones.' + (d.osis === 'Jonah' && (cur.ch === 1 && v === 17 || cur.ch === 2) ? ' Hebrew Bibles number this verse ' + (cur.ch === 1 ? '2:1' : '2:' + (v + 1)) + '.' : '') + '</p>'
+        : '<p class="attrib">SBLGNT, © 2010 Society of Biblical Literature and Logos Bible Software, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Markers for manuscript differences are omitted; the translator’s notes describe the important ones.</p>') +
+        '<label class="toggle-row"><span>Show the ' + orig() + ' under every verse</span><input type="checkbox" id="g-under"' + (S.greek ? ' checked' : '') + '></label>';
     }
     $('sheet-body').innerHTML = body;
     sheet.hidden = false; scrim.hidden = window.innerWidth > 760; app.classList.add('sheet-open'); requestAnimationFrame(placeBar);

@@ -1,5 +1,12 @@
 (function () {
-  var C = window.FLT_CATALOG, open = C.books.filter(function (b) { return b.id; });
+  var C = window.FLT_CATALOG, open = C.books.filter(function (b) { return b.id; }), ot = C.ot || [];
+  var go = document.getElementById('books-ot');
+  if (go) go.innerHTML = ot.map(function (b) {
+    return '<a class="book" href="/read/#' + b.id + '/1"><span class="t">' + b.title + '</span><span class="s">' + (b.ch === 1 ? '1 chapter' : b.ch + ' chapters') + '</span></a>';
+  }).join('');
+  var otn = 0; ot.forEach(function (b) { otn += b.open.length; });
+  var po = document.getElementById('progress-ot');
+  if (po) po.innerHTML = '<span><b style="color:#FBF4E4;font-weight:600">' + otn + ' of ' + C.otTotalChapters + '</b> Old Testament chapters open for review</span><span class="bar" aria-hidden="true"><i style="width:' + Math.max(1, otn / C.otTotalChapters * 100).toFixed(1) + '%"></i></span>';
   var grid = document.getElementById('books');
   if (grid) grid.innerHTML = open.map(function (b) {
     var sub = b.partial ? 'ch. 1–' + b.open[b.open.length - 1] + ', in progress' : (b.ch === 1 ? '1 chapter' : b.ch + ' chapters');
