@@ -74,7 +74,7 @@
     if (window.FLT && window.FLT[id]) return Promise.resolve(window.FLT[id]);
     if (cache[id]) return cache[id];
     cache[id] = new Promise(function (res, rej) {
-      var s = document.createElement('script'); s.src = '/assets/data/' + id + '.js';
+      var s = document.createElement('script'); s.src = '/assets/data/' + id + '.js' + (window.FLT_BUILD ? '?v=' + window.FLT_BUILD : '');
       s.onload = function () { window.FLT && window.FLT[id] ? res(window.FLT[id]) : rej(new Error('missing')); };
       s.onerror = rej; document.head.appendChild(s);
     });
@@ -320,7 +320,7 @@
     if (window.FLT_AUDIO && window.FLT_AUDIO[id]) return Promise.resolve(window.FLT_AUDIO[id]);
     if (audioCache[id]) return audioCache[id];
     audioCache[id] = new Promise(function (res) {
-      var s = document.createElement('script'); s.src = '/assets/data/' + id + '-audio.js';
+      var s = document.createElement('script'); s.src = '/assets/data/' + id + '-audio.js' + (window.FLT_BUILD ? '?v=' + window.FLT_BUILD : '');
       s.onload = function () { res(window.FLT_AUDIO && window.FLT_AUDIO[id] || null); };
       s.onerror = function () { res(null); }; document.head.appendChild(s);
     });
